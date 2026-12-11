@@ -191,3 +191,22 @@ test("OP-6: the report describes the logged search when there is one, else the s
   assert.match(md, /## Search as run \(search log\)/);
   assert.doesNotMatch(md, /current settings/);
 });
+
+test("Eligibility reasons and studies: shown as the API sends them", () => {
+  const withReasons: PrismaFlow = {
+    ...FLOW,
+    eligibility_excluded_by_reason: { "EL1 wrong population": 20, "EL2 no evaluation": 100 },
+    studies_included: 48,
+  };
+  const rows = flowFunnelRows(withReasons);
+  assert.equal(row(rows, "eligibility_excluded").detail, "EL2 no evaluation: 100, EL1 wrong population: 20");
+  assert.equal(row(rows, "studies_included").count, 48);
+  assert.equal(row(rows, "included").count, 50);
+  assert.match(row(rows, "included").label, /Reports of included studies/);
+  const keys = rows.map((r) => r.key);
+  assert.ok(keys.indexOf("studies_included") < keys.indexOf("included"));
+
+  const older = flowFunnelRows(FLOW);
+  assert.equal(row(older, "eligibility_excluded").detail, undefined);
+  assert.equal(row(older, "studies_included").count, 50, "an older API counts one study per report");
+});

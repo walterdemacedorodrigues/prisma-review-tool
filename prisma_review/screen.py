@@ -219,20 +219,50 @@ def screen_summary(papers: Iterable[Paper], *, min_include_hits: int | None = No
     return summary
 
 
-def eligibility_summary(first_pass: Iterable[Paper], results: Iterable[Paper]) -> dict:
+MAX_REASON_LABEL = 40
+OTHER_REASONS = "Other reasons"
+
+
+def exclusion_label(reason: str | None) -> str:
+    """The criterion an eligibility exclusion names: the text before the first ":".
+
+    "EL2 no evaluation: a proposal only" counts under "EL2 no evaluation". A
+    reason without ":" or with a label longer than MAX_REASON_LABEL characters
+    counts under OTHER_REASONS.
+    """
+    label, sep, _ = (reason or "").partition(":")
+    label = " ".join(label.split())
+    return label if sep and 0 < len(label) <= MAX_REASON_LABEL else OTHER_REASONS
+
+
+def eligibility_summary(first_pass: Iterable[Paper], results: Iterable[Paper],
+                        same_study: Iterable[Iterable[str]] | None = None) -> dict:
     """Eligibility counts over the papers currently included at screening.
 
     Decisions about papers that are no longer included are ignored.
+    ``excluded_by_reason`` counts the exclusions per ``exclusion_label``.
+    ``same_study`` lists groups of paper ids that report one study
+    (``eligibility.same_study`` in the config); ``studies_included`` counts
+    each group once among the included papers.
     """
     ids = {p.id for p in first_pass}
-    decided = {p.id: p.eligibility_decision for p in results
+    decided = {p.id: p for p in results
                if p.id in ids and p.eligibility_decision in DECISIONS}
-    included = sum(1 for d in decided.values() if d == "include")
+    included_ids = {pid for pid, p in decided.items() if p.eligibility_decision == "include"}
+    reasons: dict[str, int] = {}
+    for p in decided.values():
+        if p.eligibility_decision == "exclude":
+            label = exclusion_label(p.eligibility_reason)
+            reasons[label] = reasons.get(label, 0) + 1
+    merged = sum(max(len(included_ids & {str(i) for i in group}) - 1, 0)
+                 for group in (same_study or []))
     return {
         "input_from_screening": len(ids),
         "screened": len(decided),
-        "included": included,
-        "excluded": len(decided) - included,
+        "included": len(included_ids),
+        "excluded": len(decided) - len(included_ids),
+        "excluded_by_reason": dict(sorted(reasons.items())),
+        "studies_included": len(included_ids) - merged,
         "remaining": len(ids) - len(decided),
     }
 
@@ -312,7 +342,8 @@ def _reconcile_eligibility(config: Config, first_pass: list[Paper]) -> tuple[dic
         return None, 0
     results = _follow_moves(load_papers(path), id_moves(config))
     _save_eligibility_files(config, results, first_pass)
-    return eligibility_summary(first_pass, results), set_aside_count(first_pass, results)
+    return (eligibility_summary(first_pass, results, config.same_study),
+            set_aside_count(first_pass, results))
 
 
 def _write_screen_results(config: Config, papers: list[Paper],
@@ -362,7 +393,7 @@ def write_eligibility_results(config: Config, results: list[Paper],
     """
     with project_lock(config.output_dir):
         _save_eligibility_files(config, results, first_pass)
-        summary = eligibility_summary(first_pass, results)
+        summary = eligibility_summary(first_pass, results, config.same_study)
         update_state(config.state_file, lambda state: _set_eligibility_block(state, summary))
     return summary
 
@@ -447,7 +478,7 @@ def apply_eligibility_decisions(config: Config, decisions: list[dict],
         if any(r["status"] == "ok" for r in results):
             summary = write_eligibility_results(config, list(current.values()), first_pass)
         else:
-            summary = eligibility_summary(first_pass, current.values())
+            summary = eligibility_summary(first_pass, current.values(), config.same_study)
     return results, summary
 
 

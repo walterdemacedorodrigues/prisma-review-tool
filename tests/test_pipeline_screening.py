@@ -97,7 +97,8 @@ def test_mcp_rescreen_reconciles_eligibility_and_persists_threshold(mcp_server, 
     assert [p.id for p in load_papers(elig_dir / "eligible_excluded.json")] == ["p6"]
     state = load_state(out / "review_state.json")
     assert state["eligibility"] == {"input_from_screening": 1, "screened": 1, "included": 0,
-                                    "excluded": 1, "remaining": 0}
+                                    "excluded": 1, "excluded_by_reason": {"Other reasons": 1},
+                                    "studies_included": 0, "remaining": 0}
     assert state["screen"]["min_include_hits"] == 4
     saved = yaml.safe_load(workspace.project_config("alpha").read_text(encoding="utf-8"))
     assert saved["screening"]["rules"]["min_include_hits"] == 4

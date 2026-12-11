@@ -38,6 +38,20 @@ def _eligibility_started(flow: dict) -> bool:
     return bool(flow["eligibility_excluded"] or flow["included"])
 
 
+# The PNG lists at most this many exclusion reasons; the rest are summed.
+MAX_PNG_REASONS = 8
+
+
+def _exclusion_reasons(flow: dict) -> list[tuple[str, int]]:
+    """(criterion, count) for each eligibility exclusion reason, largest first."""
+    reasons = flow.get("eligibility_excluded_by_reason") or {}
+    return sorted(reasons.items(), key=lambda item: (-item[1], item[0]))
+
+
+def _studies_included(flow: dict) -> int:
+    return flow.get("studies_included", flow["included"])
+
+
 def generate_markdown_diagram(flow: dict, path: Path) -> None:
     """Generate a markdown text PRISMA flow diagram from ``stats.compute_flow``."""
     flow = _as_flow(flow)
@@ -87,13 +101,16 @@ Reports sought for retrieval: n = {flow["sought_for_retrieval"]}
         md += f"""Reports assessed for eligibility (title and abstract only): n = {flow["assessed_for_eligibility"]}
     Reports excluded: n = {flow["eligibility_excluded"]}
 """
+        for label, count in _exclusion_reasons(flow):
+            md += f"""        {label}: n = {count}
+"""
         if flow["awaiting_eligibility"]:
             md += f"""    Reports awaiting assessment: n = {flow["awaiting_eligibility"]}
 """
         md += f"""
 ## Included
 
-Studies included in review: n = {flow["included"]}
+Studies included in review: n = {_studies_included(flow)}
 Reports of included studies: n = {flow["included"]}
 """
     else:
@@ -209,11 +226,20 @@ def generate_png_diagram(flow: dict, path: Path) -> None:
 
     if has_eligibility:
         elig_excl_text = f"Reports excluded:\n(n = {flow['eligibility_excluded']})"
+        reasons_listed = _exclusion_reasons(flow)
+        rest = reasons_listed[MAX_PNG_REASONS:] if len(reasons_listed) > MAX_PNG_REASONS + 1 else []
+        for label, count in reasons_listed[:len(reasons_listed) - len(rest)]:
+            elig_excl_text += f"\n{label} (n = {count})"
+        if rest:
+            elig_excl_text += (f"\n{len(rest)} more reasons "
+                               f"(n = {sum(count for _, count in rest)})")
         if flow["awaiting_eligibility"]:
             elig_excl_text += f"\nAwaiting assessment\n(n = {flow['awaiting_eligibility']})"
     else:
         elig_excl_text = "Reports excluded:\nPending eligibility screening"
-    draw_box(5.5, 5.8, 3.5, 1.2,
+    # The box keeps its top edge and grows down, one line per reason.
+    elig_excl_h = max(1.2, 0.16 * (elig_excl_text.count("\n") + 1) + 0.2)
+    draw_box(5.5, 7.0 - elig_excl_h, 3.5, elig_excl_h,
              elig_excl_text,
              color="#FFEBEE", border="#C62828")
     draw_arrow(4.0, 6.4, 5.5, 6.4)
@@ -222,8 +248,8 @@ def generate_png_diagram(flow: dict, path: Path) -> None:
     # First-pass included are candidates, NOT final until eligibility is done.
     ax.text(0.3, 5.1, "INCLUDED", fontsize=10, fontweight="bold", color="#2E7D32")
     if has_eligibility:
-        incl_text = (f"Studies included\nin review\n(n = {flow['included']})\n"
-                     f"Reports of included\nstudies\n(n = {flow['included']})")
+        incl_text = (f"Studies included in review\n(n = {_studies_included(flow)})\n"
+                     f"Reports of included studies\n(n = {flow['included']})")
     else:
         incl_text = "Studies included\nin review\nPending eligibility\nscreening"
     draw_box(0.5, 3.5, 3.5, 1.5,

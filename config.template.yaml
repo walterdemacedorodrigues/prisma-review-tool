@@ -118,3 +118,14 @@ screening:
 # papers to only the most relevant studies for full-text review.
 # No config needed here — eligibility screening is done interactively
 # via Claude Code's MCP integration. See docs/MCP_SETUP.md for details.
+#
+# Start an exclusion reason with a short criterion label and ":" (for
+# example "EL2 no evaluation: only a proposal"); the PRISMA diagram counts
+# the excluded reports per label. Reasons without one count as "Other reasons".
+#
+# When several included papers report the same study, list their ids
+# together: each group counts once in "Studies included in review" and every
+# paper still counts in "Reports of included studies".
+# eligibility:
+#   same_study:
+#     - [paper_id_1, paper_id_2]

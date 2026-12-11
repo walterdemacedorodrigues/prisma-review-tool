@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { Download } from "lucide-react";
 import type { StatsResponse } from "@/lib/api";
-import { byMethod, getFlow } from "@/lib/flow";
+import { byMethod, getFlow, studiesIncluded } from "@/lib/flow";
 import { formatCount } from "@/lib/report";
 
 interface Props {
@@ -74,6 +74,8 @@ export default function PrismaFlowDiagram({ stats }: Props) {
   const reasons = removed?.automation_by_reason;
   const sourceEntries = Object.entries(flow?.identified.by_source ?? {});
   const humanVsAi = byMethod(flow?.screening_excluded_by_method);
+  const exclusionReasons = Object.entries(flow?.eligibility_excluded_by_reason ?? {})
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
   const hasSearch = !!stats && !stats.error && Object.keys(stats.search ?? {}).length > 0;
   const muted = "italic text-gray-500";
   // Like the PNG and Markdown diagrams: before any eligibility decision the
@@ -227,6 +229,9 @@ export default function PrismaFlowDiagram({ stats }: Props) {
                 <div className={box}>
                   <b>Reports excluded:</b><br />
                   <span className="ml-2">Stricter criteria ({pending(flow?.eligibility_excluded)})</span>
+                  {exclusionReasons.map(([reason, count]) => (
+                    <div key={reason} className="ml-5 text-[10px]">{reason} (n = {n(count)})</div>
+                  ))}
                   {!!flow?.awaiting_eligibility && (
                     <div className={`text-[10px] ${muted}`}>
                       Awaiting eligibility assessment (n = {n(flow.awaiting_eligibility)})
@@ -255,7 +260,7 @@ export default function PrismaFlowDiagram({ stats }: Props) {
             <div className={`flex-1 ${grid}`} style={cols}>
               <div className={box}>
                 <b>Studies included in review</b><br />
-                ({pending(flow?.included)})<br />
+                ({pending(flow ? studiesIncluded(flow) : undefined)})<br />
                 <b>Reports of included studies</b><br />
                 ({pending(flow?.included)})
               </div>

@@ -141,7 +141,10 @@ def compute_flow(state: dict, screen: dict | None = None,
 
     ``screen`` is a ``screen.screen_summary`` of screen_results.json and
     ``eligibility`` an ``eligibility_summary``; when omitted, the summaries
-    stored in ``state`` are used. ``capped`` lists the searches of
+    stored in ``state`` are used. ``eligibility_excluded_by_reason`` counts the
+    eligibility exclusions per criterion and ``studies_included`` the included
+    studies, which is lower than ``included`` (the reports) when several
+    reports describe one study. ``capped`` lists the searches of
     search_log.json cut at max_results_per_query (a note says so).
     """
     state = state if isinstance(state, dict) else {}
@@ -200,6 +203,10 @@ def compute_flow(state: dict, screen: dict | None = None,
         eligibility = stored if isinstance(stored, dict) else {}
     eligibility_excluded = _int(eligibility.get("excluded"))
     included = _int(eligibility.get("included"))
+    by_reason = eligibility.get("excluded_by_reason")
+    by_reason = {str(k): _int(v) for k, v in by_reason.items()} if isinstance(by_reason, dict) else {}
+    # Summaries stored before same_study existed count one study per report.
+    studies_included = _int(eligibility.get("studies_included", included))
     awaiting_eligibility = sought - eligibility_excluded - included
     if awaiting_eligibility < 0:
         notes.append("Eligibility decisions do not match the papers included at screening; "
@@ -232,6 +239,9 @@ def compute_flow(state: dict, screen: dict | None = None,
                      f"the number of included studies is pending.")
     elif awaiting_eligibility:
         notes.append(f"{awaiting_eligibility} reports are still awaiting the eligibility assessment.")
+    if studies_included < included:
+        notes.append(f"The {included} included reports describe {studies_included} studies: "
+                     f"eligibility.same_study in the config groups the reports of one study.")
     if eligibility_excluded or included:
         notes.append(ELIGIBILITY_SOURCE_NOTE)
 
@@ -253,7 +263,9 @@ def compute_flow(state: dict, screen: dict | None = None,
         "assessed_for_eligibility": eligibility_excluded + included,
         "eligibility_excluded": eligibility_excluded,
         "awaiting_eligibility": awaiting_eligibility,
+        "eligibility_excluded_by_reason": by_reason,
         "included": included,
+        "studies_included": studies_included,
         "notes": notes,
     }
 
@@ -287,8 +299,9 @@ def project_stats(config: Any, state: dict | None = None) -> dict:
 
     elig_file = config.eligibility_dir / "eligibility_results.json"
     elig_input: dict | None = None
+    same_study = getattr(config, "same_study", None)
     if first_pass is not None and elig_file.exists():
-        elig_input = eligibility_summary(first_pass, load_papers_cached(elig_file))
+        elig_input = eligibility_summary(first_pass, load_papers_cached(elig_file), same_study)
         eligibility = elig_input if elig_input["screened"] else {}
     elif first_pass is not None:
         elig_input = eligibility_summary(first_pass, [])

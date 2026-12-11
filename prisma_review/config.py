@@ -285,6 +285,17 @@ class Config:
         return str(value).strip().lower() if value else "title_abstract_keywords"
 
     @property
+    def same_study(self) -> list[list[str]]:
+        """Groups of paper ids that report one study (eligibility.same_study).
+
+        The PRISMA flow counts each group once among the included studies,
+        while every paper still counts as a report.
+        """
+        groups = [_str_list(g) for g in _as_list(self._section("eligibility").get("same_study"))
+                  if isinstance(g, (list, tuple))]
+        return [g for g in groups if len(g) > 1]
+
+    @property
     def queries(self) -> list[dict]:
         return [q for q in _as_list(self._section("search").get("queries")) if isinstance(q, dict)]
 

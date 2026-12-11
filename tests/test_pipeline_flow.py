@@ -244,3 +244,93 @@ def test_eligibility_numbers_say_full_texts_were_not_read(api_client, mcp_server
 
     tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
     assert "not the full text" in tools["get_papers_for_eligibility"].description
+
+
+# --------------------------------------------------------------------------- reasons and studies
+
+
+def _decided(pid: str, decision: str, reason: str = "") -> Paper:
+    paper = Paper(id=pid, title=pid)
+    paper.screen_decision = "include"
+    paper.eligibility_decision, paper.eligibility_reason = decision, reason
+    return paper
+
+
+def test_eligibility_summary_counts_reasons_and_studies():
+    from prisma_review.screen import eligibility_summary
+
+    results = [
+        _decided("a", "include"), _decided("b", "include"), _decided("c", "include"),
+        _decided("d", "exclude", "EL1 wrong population: only children"),
+        _decided("e", "exclude", "EL1 wrong population : adults only"),
+        _decided("f", "exclude", "no evaluation"),
+        _decided("g", "exclude", "A label far too long to be a short criterion code: x"),
+        _decided("h", "exclude", ": empty label"),
+        _decided("out", "exclude", "EL9 set aside: no longer included at screening"),
+    ]
+    first_pass = [p for p in results if p.id != "out"]
+    summary = eligibility_summary(first_pass, results, same_study=[["a", "b"], ["c", "x"], ["d", "a"]])
+    assert (summary["included"], summary["excluded"]) == (3, 5)
+    assert summary["excluded_by_reason"] == {"EL1 wrong population": 2, "Other reasons": 3}
+    assert summary["studies_included"] == 2  # a and b are one study; c's twin x is not included
+
+    plain = eligibility_summary(first_pass, results)
+    assert plain["studies_included"] == plain["included"] == 3
+
+
+def test_flow_reports_reasons_and_studies(api_client, mcp_server, workspace):
+    from conftest import make_config, write_config
+
+    write_dataset(workspace.output_dir("alpha"))
+    cfg = make_config()
+    cfg["eligibility"] = {"same_study": [["p1", "p2"]]}
+    write_config(workspace.project_config("alpha"), cfg)
+    api_client.post("/api/papers/p5/screen", json={"decision": "include", "reason": "fits"})
+    j(mcp_server.batch_eligibility_screen([
+        {"paper_id": "p1", "decision": "include", "reason": "fits"},
+        {"paper_id": "p2", "decision": "include", "reason": "fits"},
+        {"paper_id": "p5", "decision": "exclude", "reason": "EL2 no evaluation: a proposal only"}]))
+
+    flow = api_client.get("/api/stats").json()["flow"]
+    assert (flow["included"], flow["studies_included"]) == (2, 1)
+    assert flow["eligibility_excluded_by_reason"] == {"EL2 no evaluation": 1}
+    assert_closes(flow)
+
+
+def test_flow_from_an_older_state_has_no_reasons_and_one_study_per_report():
+    from prisma_review.stats import compute_flow
+
+    flow = compute_flow({"search": {"openalex": 10, "total": 10},
+                         "dedup": {"duplicates_removed": 0, "remaining": 10}},
+                        eligibility={"included": 4, "excluded": 1})
+    assert flow["studies_included"] == 4
+    assert flow["eligibility_excluded_by_reason"] == {}
+
+
+def test_diagrams_list_reasons_and_count_studies(workspace, mcp_server, drawn_text):
+    from conftest import make_config, write_config
+    from prisma_review import cli
+
+    write_dataset(workspace.output_dir("alpha"))
+    cfg = make_config()
+    cfg["eligibility"] = {"same_study": [["p1", "p2"]]}
+    write_config(workspace.project_config("alpha"), cfg)
+    j(mcp_server.batch_eligibility_screen([
+        {"paper_id": "p1", "decision": "include", "reason": "fits"},
+        {"paper_id": "p2", "decision": "include", "reason": "fits"}]))
+    j(mcp_server.batch_screen_papers([{"paper_id": "p4", "decision": "include", "reason": "fits"}]))
+    j(mcp_server.batch_eligibility_screen([
+        {"paper_id": "p4", "decision": "exclude", "reason": "EL3 no data: opinion piece"}]))
+
+    config = Config.load(workspace.project_config("alpha"))
+    cli.cmd_report(config)
+    md = (config.export_dir / "prisma_flow.md").read_text(encoding="utf-8")
+    assert _n(md, "Reports excluded") == 1
+    assert _n(md, "EL3 no data") == 1
+    assert _n(md, "Studies included in review") == 1
+    assert _n(md, "Reports of included studies") == 2
+
+    excluded = [t for t in drawn_text if "EL3 no data" in t]
+    assert excluded and all("(n = 1)" in t for t in excluded), excluded
+    included = [t for t in drawn_text if t.startswith("Studies included in review")]
+    assert included and all("(n = 1)" in t and "(n = 2)" in t for t in included), included

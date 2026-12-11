@@ -28,8 +28,13 @@ export interface PrismaFlow {
   sought_for_retrieval: number;
   assessed_for_eligibility: number;
   eligibility_excluded: number;
+  /** eligibility_excluded per criterion, the text before ":" in each reason. */
+  eligibility_excluded_by_reason?: Record<string, number>;
   awaiting_eligibility: number;
+  /** Reports of included studies. */
   included: number;
+  /** Included studies: lower than included when eligibility.same_study groups reports of one study. */
+  studies_included?: number;
   notes: string[];
 }
 
@@ -80,6 +85,21 @@ export function byMethod(counts: Record<string, number> | undefined): string | u
     .filter(([, n]) => isCount(n))
     .map(([method, n]) => `${METHOD_LABEL[method] ?? method}: ${n}`);
   return parts.length ? parts.join(", ") : undefined;
+}
+
+/** "EL2 no evaluation: 100, EL1 wrong population: 20", largest first; undefined when absent. */
+export function byReason(counts: Record<string, number> | undefined): string | undefined {
+  if (!counts || typeof counts !== "object") return undefined;
+  const parts = Object.entries(counts)
+    .filter(([, n]) => isCount(n))
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .map(([reason, n]) => `${reason}: ${n}`);
+  return parts.length ? parts.join(", ") : undefined;
+}
+
+/** Included studies as sent; an API without the count has one study per report. */
+export function studiesIncluded(flow: PrismaFlow): number {
+  return isCount(flow.studies_included) ? flow.studies_included : flow.included;
 }
 
 /** The report funnel, one row per PRISMA count, in diagram order. */
@@ -144,6 +164,7 @@ export function flowFunnelRows(flow: PrismaFlow): FunnelRow[] {
     {
       key: "eligibility_excluded",
       label: "Excluded at eligibility",
+      detail: byReason(flow.eligibility_excluded_by_reason),
       count: flow.eligibility_excluded,
       level: 1,
       accent: "red",
@@ -155,6 +176,13 @@ export function flowFunnelRows(flow: PrismaFlow): FunnelRow[] {
       level: 1,
       accent: "amber",
     },
-    { key: "included", label: "Studies included in review", count: flow.included, level: 0, accent: "green" },
+    {
+      key: "studies_included",
+      label: "Studies included in review",
+      count: studiesIncluded(flow),
+      level: 0,
+      accent: "green",
+    },
+    { key: "included", label: "Reports of included studies", count: flow.included, level: 1, accent: "green" },
   ];
 }

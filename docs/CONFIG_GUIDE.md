@@ -66,6 +66,22 @@ A required term must appear as a whole word or phrase: case, HTML markup, hyphen
 - If important papers are being excluded, check your exclude keywords
 - The "maybe" category catches uncertain papers for manual/AI review
 
+## Eligibility
+
+The eligibility pass (second pass, through the MCP tools or the web) needs no config, but two habits make the PRISMA diagram more complete.
+
+**Exclusion reasons.** Start each exclusion reason with a short label of the criterion and a colon, for example `EL2 no evaluation: only a proposal`. The diagram, the Markdown flow and the web report count the excluded reports under each label (up to 40 characters before the first `:`). Reasons without such a label count as "Other reasons".
+
+**Several reports of one study.** PRISMA 2020 counts studies and reports apart. When two included papers report the same study (a conference paper and its journal version, for example), list their ids together:
+
+```yaml
+eligibility:
+  same_study:
+    - [fa29d3ab, 8a9e0ef2]
+```
+
+Each group counts once in "Studies included in review", and every paper still counts in "Reports of included studies". A group whose papers are not all included counts only the included ones.
+
 ## Date Range
 
 ```yaml

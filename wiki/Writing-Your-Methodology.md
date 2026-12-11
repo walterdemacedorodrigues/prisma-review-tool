@@ -88,6 +88,7 @@ When duplicates were found across sources, the version with the most complete me
 | First-pass included | [N] |
 | Eligibility excluded | [N] |
 | **Studies included in review** | **[N]** |
+| Reports of included studies | [N] |
 
 ---
 

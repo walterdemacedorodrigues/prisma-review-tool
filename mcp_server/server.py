@@ -494,7 +494,9 @@ def eligibility_screen_paper(paper_id: str, decision: str, reason: str) -> str:
     Args:
         paper_id: The paper's unique ID
         decision: "include" or "exclude"
-        reason: Brief reason for the decision
+        reason: Brief reason. For an exclusion, start with the criterion and ":"
+                ("EL2 no evaluation: a proposal only"); the PRISMA flow counts
+                exclusions per criterion.
     """
     if decision not in ("include", "exclude"):
         return _error("Decision must be 'include' or 'exclude'")
@@ -524,7 +526,9 @@ def batch_eligibility_screen(decisions: list[Decision] | str) -> str:
 
     Args:
         decisions: List of {"paper_id", "decision" ("include"/"exclude"), "reason"},
-                   e.g. [{"paper_id": "abc123", "decision": "exclude", "reason": "no empirical evaluation"}].
+                   e.g. [{"paper_id": "abc123", "decision": "exclude", "reason": "EL2 no evaluation: a proposal only"}].
+                   Starting an exclusion reason with the criterion and ":" lets the PRISMA
+                   flow count exclusions per criterion.
                    A JSON string of the same list is also accepted.
     """
     items = _decision_items(decisions)

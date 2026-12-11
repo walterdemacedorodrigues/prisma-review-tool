@@ -117,12 +117,12 @@ Get current pipeline statistics.
   "search": {"arxiv": 312, "openalex": 800, "semantic": 135, "total": 1247},
   "dedup": {"duplicates_removed": 89, "remaining": 1158},
   "screen": {"records_in_screening": 1158, "included": 423, "excluded": 312, "maybe": 423, "breakdown": {"rule_include": 400, "ai_include": 23, "...": 0}},
-  "eligibility": {"input_from_screening": 423, "screened": 423, "included": 67, "excluded": 356, "remaining": 0},
+  "eligibility": {"input_from_screening": 423, "screened": 423, "included": 67, "excluded": 356, "excluded_by_reason": {"EL1 wrong population": 120, "Other reasons": 236}, "studies_included": 65, "remaining": 0},
   "flow": {"identified": {"total": 1247}, "awaiting_screening": 0, "screened": 735, "...": "..."}
 }
 ```
 
-The `eligibility` key only appears after second-pass screening. `flow` holds the PRISMA 2020 numbers the diagram shows; `awaiting_screening` counts records nobody has screened yet (never counted as screened or excluded).
+The `eligibility` key only appears after second-pass screening. `flow` holds the PRISMA 2020 numbers the diagram shows; `awaiting_screening` counts records nobody has screened yet (never counted as screened or excluded). `eligibility_excluded_by_reason` splits the eligibility exclusions by the criterion before the ":" of each reason, and `studies_included` counts each group of `eligibility.same_study` in the config once, while `included` counts every report.
 
 ---
 
@@ -310,7 +310,7 @@ Save an eligibility screening decision for a single paper.
 |-------|------|-------------|
 | `paper_id` | str | The paper's unique ID |
 | `decision` | str | "include" or "exclude" |
-| `reason` | str | Brief reason for the decision |
+| `reason` | str | Brief reason for the decision. For an exclusion, start with the criterion and ":" (`EL2 no evaluation: only a proposal`); the PRISMA flow counts exclusions per criterion |
 
 **Returns:**
 ```json
@@ -331,7 +331,7 @@ Save eligibility decisions for multiple papers at once.
 **Parameters:**
 | Param | Type | Description |
 |-------|------|-------------|
-| `decisions` | str | JSON string of list: `[{"paper_id": "...", "decision": "include"/"exclude", "reason": "..."}]` |
+| `decisions` | str | JSON string of list: `[{"paper_id": "...", "decision": "include"/"exclude", "reason": "..."}]`. Start an exclusion reason with the criterion and ":" so the PRISMA flow counts it per criterion |
 
 **Returns:**
 ```json
