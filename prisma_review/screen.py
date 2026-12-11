@@ -51,11 +51,24 @@ def normalize_text(text: str | None) -> str:
 
 
 def _term_pattern(term: str) -> re.Pattern[str] | None:
-    """Whole-word pattern for a required term; a plural "s"/"es" also matches."""
+    """Pattern for a required term.
+
+    Without ``*`` the term is a whole word or phrase and a plural "s"/"es" also
+    matches. A ``*`` stands for any letters: at the end it makes a stem
+    (``decentraliz*`` matches "decentralization"), at the start it lets the term
+    begin inside a word (``*radiation`` matches "irradiation"), at both ends
+    the term matches anywhere, and inside a term it fills a gap
+    (``organi*ation``). A term made only of ``*`` is ignored (None), since it
+    would let every paper through.
+    """
     words = normalize_text(term)
-    if not words:
+    core = words.strip("*").strip()
+    if not core.replace("*", "").strip():
         return None
-    return re.compile(r"(?<!\w)" + re.escape(words) + r"(?:s|es)?(?!\w)")
+    start = "" if words.startswith("*") else r"(?<!\w)"
+    end = "" if words.endswith("*") else r"(?:s|es)?(?!\w)"
+    body = r"\w*".join(re.escape(part) for part in core.split("*"))
+    return re.compile(start + body + end)
 
 
 def screen_by_rules(papers: list[Paper], include_keywords: list[str],
@@ -75,7 +88,9 @@ def screen_by_rules(papers: list[Paper], include_keywords: list[str],
     decisions. ``required_keywords`` (optional; empty disables the gate) match
     whole words or phrases, case-insensitively, ignoring HTML tags, hyphens and
     extra whitespace, with a plural "s"/"es" accepted: "RAG" matches "RAGs"
-    but not "storage". List other word forms separately.
+    but not "storage". A ``*`` in a term stands for any letters, so a stem
+    such as ``optimi*`` matches "optimize" and "optimisation" (see
+    ``_term_pattern``).
     """
     patterns = [p for p in (_term_pattern(kw) for kw in (required_keywords or [])) if p]
 

@@ -220,7 +220,7 @@ Configure your entire review protocol — search queries, screening keywords, an
 - **Include keywords**: Papers must match at least `min_include_hits` of these
 - **Exclude keywords**: Papers matching any of these are auto-excluded
 - **Minimum include hits**: How many include keywords must match (default 2)
-- **Required keywords** (optional gate): papers with none of these whole words or phrases in title or abstract are excluded; papers without an abstract are left for review
+- **Required keywords** (optional gate): papers with none of these whole words or phrases in title or abstract are excluded (a `*` stands for any letters, so `optimi*` is a stem); papers without an abstract are left for review
 
 **API keys**
 - **Scopus** and **OpenAlex** keys, shown masked once saved (`********`); saving the form keeps a stored key unless you type a new one. The OpenAlex key is free and strongly recommended (10 times the daily budget, and paging past 10,000 results)

@@ -204,6 +204,40 @@ def test_gate_matches_whole_words(text, required, passes):
     assert (paper.screen_reason != NO_REQUIRED_KEYWORD_REASON) is passes, paper.screen_reason
 
 
+@pytest.mark.parametrize("text, required, passes", [
+    # A trailing * keeps the word start and accepts any ending: a stem.
+    ("Decentralization of decision rights.", ["decentraliz*"], True),
+    ("Decentralised teams.", ["decentrali*"], True),
+    ("Recentralization of control.", ["centraliz*"], False),
+    ("Flat organisations and holacracy.", ["flat organi*"], True),
+    ("Self-managing teams.", ["self-manag*"], True),
+    ("Optimizing the schedule.", ["optim"], False),
+    ("Optimizing the schedule.", ["optim*"], True),
+    # A * at both ends matches anywhere, as the old substring rule did.
+    ("Recentralization of control.", ["*centraliz*"], True),
+    ("Irradiation of the samples.", ["*radiation*"], True),
+    ("Irradiation of the samples.", ["radiation"], False),
+    # A leading * alone keeps the word end (and the plural).
+    ("Irradiations were repeated.", ["*radiation"], True),
+    ("Radiationless decay.", ["*radiation"], False),
+    # A * inside a term stands for any letters.
+    ("Organisational democracy.", ["organi*tional democracy"], True),
+    # Terms without * keep the whole-word rule.
+    ("Efficient storage on average hardware.", ["RAG"], False),
+])
+def test_gate_wildcards(text, required, passes):
+    paper = _gate(text, required)
+    assert (paper.screen_reason != NO_REQUIRED_KEYWORD_REASON) is passes, paper.screen_reason
+
+
+@pytest.mark.parametrize("required", [["*"], ["**"], [" * "]])
+def test_gate_ignores_a_bare_wildcard(required):
+    # A term made only of * would match every paper; it is ignored, and a
+    # gate left with no usable term is off (the same as an empty list).
+    paper = _gate("Anything at all.", required)
+    assert paper.screen_reason != NO_REQUIRED_KEYWORD_REASON
+
+
 def test_gate_miss_without_abstract_needs_review():
     paper = screen_by_rules([Paper(title="A survey", abstract="")], ["survey"], [], 1, ["llm"])[0]
     assert paper.screen_decision == "maybe"

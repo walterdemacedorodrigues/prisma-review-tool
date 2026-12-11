@@ -31,7 +31,7 @@ Change the config in use. Only the fields you pass change; everything is validat
 | `queries` | list[{name, terms}] | Unique names; `terms` is a Boolean string. A JSON string of the list is also accepted |
 | `include_keywords`, `exclude_keywords` | list[str] | Screening terms matched in title and abstract |
 | `min_include_hits` | int | Include keywords a paper needs (1 to 10) |
-| `required_keywords` | list[str] | Optional gate: papers with none of these whole words or phrases are excluded; `[]` disables it |
+| `required_keywords` | list[str] | Optional gate: papers with none of these whole words or phrases are excluded; `*` stands for any letters (`optimi*` is a stem); `[]` disables it |
 | `document_types` | list[str] | Any of `journal-article`, `review`, `conference-paper`, `book-chapter`, `preprint` |
 | `require_abstract`, `open_access` | bool | Source filters |
 | `venues` | list[str] | ISSNs (`1234-567X`) or journal names |

@@ -58,7 +58,7 @@ required_keywords:
 
 Write each term as a list item; a single string is treated as one term.
 
-A required term must appear as a whole word or phrase: case, HTML markup, hyphens and extra spaces are ignored and a plural `s`/`es` is accepted, so `large language model` matches `Large-Language Models`, but `RAG` does not match `storage`. List other word forms separately (`optimise`, `optimize`). A paper with no abstract whose title has none of the terms is left as "maybe" for review instead of being excluded. Include and exclude keywords still match anywhere in the text.
+A required term must appear as a whole word or phrase: case, HTML markup, hyphens and extra spaces are ignored and a plural `s`/`es` is accepted, so `large language model` matches `Large-Language Models`, but `RAG` does not match `storage`. For other word forms, list them separately (`optimise`, `optimize`) or use `*`, which stands for any letters: `optimi*` is a stem that matches `optimize` and `optimisation`, `*radiation` lets the term start inside a word (`irradiation`), `*centraliz*` matches anywhere in the text (the substring rule of versions before 1.6) and `organi*ation` fills a gap. A term made only of `*` is ignored. A paper with no abstract whose title has none of the terms is left as "maybe" for review instead of being excluded. Include and exclude keywords still match anywhere in the text.
 
 ### Tuning
 

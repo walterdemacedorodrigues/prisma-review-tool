@@ -97,7 +97,9 @@ screening:
     min_include_hits: 2           # How many include keywords must match (1-10)
     # Optional gate: when set, a paper is auto-excluded unless its title or
     # abstract contains at least one of these terms, as a whole word or
-    # phrase (case, hyphens and a plural "s" are ignored). A paper with no
+    # phrase (case, hyphens and a plural "s" are ignored). A * stands for any
+    # letters: "optimi*" is a stem that matches optimize and optimisation, and
+    # "*radiation*" matches anywhere, irradiation included. A paper with no
     # abstract is left as "maybe" instead. Leave commented out (or empty) to
     # disable it.
     # required_keywords:

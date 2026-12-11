@@ -768,9 +768,9 @@ def set_review_config(
         include_keywords: Screening terms matched in title and abstract.
         exclude_keywords: Any match excludes the paper.
         min_include_hits: Include keywords a paper needs (1-10).
-        required_keywords: Optional gate: papers with none of these whole words
-            or phrases are excluded (left for review if they lack an abstract).
-            An empty list disables it.
+        required_keywords: Optional gate: papers with none of these whole
+            words (optimi* for a stem) are excluded, or left for review
+            without an abstract. [] disables it.
         document_types: Any of journal-article, review, conference-paper,
             book-chapter, preprint.
         require_abstract: Drop records without an abstract.
