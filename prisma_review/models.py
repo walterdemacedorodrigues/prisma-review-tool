@@ -5,8 +5,9 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field, asdict
 from typing import Optional
-import json
 from pathlib import Path
+
+from .storage import atomic_write_json, read_json
 
 
 @dataclass
@@ -21,7 +22,7 @@ class Paper:
     url: Optional[str] = None
     venue: Optional[str] = None
     keywords: list[str] = field(default_factory=list)
-    source: str = ""  # "arxiv", "openalex", "semantic_scholar", "scopus"
+    source: str = ""  # "arxiv", "crossref", "openalex", "semantic_scholar", "scopus"
     source_id: str = ""
     id: str = field(default_factory=lambda: str(uuid.uuid4())[:8])
 
@@ -41,6 +42,18 @@ class Paper:
     # one query lists them all. Lets the report attribute results per query
     # (with overlap — queries are OR'd, so a paper may belong to several).
     matched_queries: list[str] = field(default_factory=list)
+
+    # Every source that returned this paper, and each source's own record id.
+    # A single entry at search time; on dedup the canonical paper absorbs those
+    # of its duplicates, so it still knows it was on arXiv (download.py uses the
+    # arXiv id) even when another source's record was kept. Empty for records
+    # saved before v1.6, which only know ``source``.
+    found_in_sources: list[str] = field(default_factory=list)
+    source_ids: dict[str, str] = field(default_factory=dict)
+
+    # Other DOIs of the same work, from records dedup merged into this one
+    # (e.g. the arXiv DOI of a preprint whose published version is kept).
+    alt_dois: list[str] = field(default_factory=list)
 
     # Screening fields (populated later)
     screen_decision: Optional[str] = None  # "include", "exclude", "maybe"
@@ -83,13 +96,9 @@ class Paper:
 
 
 def save_papers(papers: list[Paper], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump([p.to_dict() for p in papers], f, indent=2, ensure_ascii=False)
+    # Atomic: a reader in another process never sees a half-written file.
+    atomic_write_json(path, [p.to_dict() for p in papers], indent=2, ensure_ascii=False)
 
 
 def load_papers(path: Path) -> list[Paper]:
-    if not path.exists():
-        return []
-    with open(path, "r", encoding="utf-8") as f:
-        return [Paper.from_dict(d) for d in json.load(f)]
+    return [Paper.from_dict(d) for d in read_json(path, default=[])]
