@@ -222,6 +222,25 @@ def test_invalid_date_range_raises(tmp_path, backends):
         runner.run_all_searches(Config(cfg, base_dir=tmp_path))
 
 
+def test_openalex_scope_reaches_the_backend_and_the_search_log(tmp_path, monkeypatch):
+    seen = {}
+
+    def capture(query, start, end, *args, **kwargs):
+        seen["scope"] = kwargs.get("scope")
+        return []
+
+    monkeypatch.setattr(runner, "search_openalex", capture)
+    cfg = make_config()
+    cfg["project"]["output_dir"] = str(tmp_path / "out")
+    cfg["search"]["openalex_scope"] = "fulltext"
+    config = Config(cfg, base_dir=tmp_path)
+    runner.run_all_searches(config)
+    assert seen["scope"] == "fulltext"
+    log = json.loads((config.search_dir / "search_log.json").read_text(encoding="utf-8"))
+    scopes = {s["field_scope"] for s in log["searches"] if s["source"] == "openalex"}
+    assert scopes and all("full text" in s for s in scopes)
+
+
 def test_dates_are_normalized_before_the_backends(tmp_path, monkeypatch):
     seen = {}
 

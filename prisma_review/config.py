@@ -276,6 +276,15 @@ class Config:
         return [s.lower() for s in _str_list(search.get("sources"))]
 
     @property
+    def openalex_scope(self) -> str:
+        """Fields OpenAlex searches: "title_abstract_keywords" (default) or "fulltext".
+
+        Readiness reports any other value; see ``query_plan.OPENALEX_SCOPES``.
+        """
+        value = self._section("search").get("openalex_scope")
+        return str(value).strip().lower() if value else "title_abstract_keywords"
+
+    @property
     def queries(self) -> list[dict]:
         return [q for q in _as_list(self._section("search").get("queries")) if isinstance(q, dict)]
 
@@ -392,6 +401,12 @@ class Config:
             )
         if "openalex" in self.sources and not self.openalex_key:
             warnings.append(OPENALEX_KEY_WARNING)
+        from .search.query_plan import OPENALEX_SCOPES  # the search package imports this module
+        if self.openalex_scope not in OPENALEX_SCOPES:
+            search_problems.append(
+                f"search.openalex_scope must be one of {', '.join(OPENALEX_SCOPES)} "
+                f"(got {self.openalex_scope!r})."
+            )
 
         real_includes = self.include_keywords
         if not real_includes:

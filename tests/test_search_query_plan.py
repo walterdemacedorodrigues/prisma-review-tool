@@ -85,6 +85,22 @@ def test_openalex_wildcards_use_the_exact_search():
     assert all("ignored" not in w for w in plan.warnings)
 
 
+def test_openalex_fulltext_scope_uses_the_plain_search():
+    # search.openalex_scope: fulltext is OpenAlex's plain search (title,
+    # abstract and the full text OpenAlex holds), the scope before 1.6.
+    assert openalex_search_param('"crop yield" AND deep', "fulltext") == (
+        "search", '"crop yield" AND deep')
+    assert openalex_search_param('"crop yield" AND predict*', "fulltext")[0] == "search.exact"
+    plan = plan_query("openalex", "q", '"crop yield"', openalex_scope="fulltext")
+    assert "full text" in plan.field_scope and plan.warnings == []
+    wild = plan_query("openalex", "q", "predict*", openalex_scope="fulltext")
+    assert "full text" in wild.field_scope and "exact" in wild.field_scope
+
+
+def test_openalex_unknown_scope_falls_back_to_the_default():
+    assert openalex_search_param('"x"', "nonsense")[0] == "search.title_abstract_keywords"
+
+
 def test_openalex_overlong_query_is_reported():
     long_query = " OR ".join(f'"synonym number {i}"' for i in range(200))
     assert any("Split it" in w for w in plan_query("openalex", "q", long_query).warnings)

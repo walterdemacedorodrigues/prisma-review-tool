@@ -195,6 +195,18 @@ def test_openalex_scope_and_wildcards(fake_http):
     assert status.executed == '"crop yield" AND predict*'
 
 
+def test_openalex_fulltext_scope(fake_http):
+    fake = fake_http(oa_page(0, 1, 1))
+    search_openalex('"crop yield" AND deep', D0, D1, scope="fulltext", status=SearchStatus("openalex"))
+    params = fake.calls[-1]["params"]
+    assert params["search"] == '"crop yield" AND deep'
+    assert "search.title_abstract_keywords" not in params
+
+    fake = fake_http(oa_page(0, 1, 1))
+    search_openalex("predict*", D0, D1, scope="fulltext", status=SearchStatus("openalex"))
+    assert fake.calls[-1]["params"]["search.exact"] == "predict*"
+
+
 def test_openalex_400_is_reported_with_the_api_message(fake_http):
     fake_http(Resp(400, {"error": "Invalid query parameters error.",
                          "message": "Wildcards (* or ?) require exact (no-stem) search."}))

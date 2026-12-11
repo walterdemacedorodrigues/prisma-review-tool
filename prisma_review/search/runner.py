@@ -70,7 +70,7 @@ def _run_backend(source: str, terms: str, start: str, end: str, config: Config,
         return search_crossref(terms, start, end, n, config.openalex_email, filters, **kw)
     if source == "openalex":
         return search_openalex(terms, start, end, n, config.openalex_email, filters,
-                               api_key=config.openalex_key, **kw)
+                               api_key=config.openalex_key, scope=config.openalex_scope, **kw)
     if source == "semantic_scholar":
         return search_semantic_scholar(terms, start, end, n, filters, **kw)
     if source == "scopus":
@@ -121,7 +121,7 @@ def run_all_searches(config: Config, *, status_log: Optional[list] = None,
         for source in config.sources:
             status = SearchStatus(source)
             plan = plan_query(source, query_name, query_terms, date_start=start, date_end=end,
-                              filters=filters)
+                              filters=filters, openalex_scope=config.openalex_scope)
             pair_started = _now()
             papers: list[Paper] = []
             ran = False

@@ -78,6 +78,18 @@ def test_unknown_source_warns():
     assert any("pubmed" in w for w in Config(cfg).readiness()["warnings"])
 
 
+def test_openalex_scope_defaults_and_validates():
+    assert Config(make_config()).openalex_scope == "title_abstract_keywords"
+    cfg = make_config()
+    cfg["search"]["openalex_scope"] = " FullText "
+    assert Config(cfg).openalex_scope == "fulltext"
+    assert Config(cfg).readiness()["ready"] is True
+    cfg["search"]["openalex_scope"] = "abstracts"
+    readiness = Config(cfg).readiness()
+    assert not readiness["ready"]
+    assert any("openalex_scope" in p for p in readiness["search_problems"])
+
+
 def test_min_include_hits_zero_is_a_problem():
     cfg = make_config()
     cfg["screening"]["rules"]["min_include_hits"] = 0

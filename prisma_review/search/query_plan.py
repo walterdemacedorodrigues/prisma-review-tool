@@ -40,7 +40,15 @@ _MAX_TEXT_CHARS = 300
 
 # OpenAlex rejects request URLs over about 4 KB with HTTP 400.
 OPENALEX_URL_LIMIT = 4000
-_OPENALEX_SCOPE_PARAM = "search.title_abstract_keywords"
+# OpenAlex search fields, chosen by search.openalex_scope: the search
+# parameter and how the search log describes it. "fulltext" is OpenAlex's plain
+# ``search``, which also reads the full text OpenAlex holds; versions before
+# 1.6 searched that way, so it repeats the searches of older reviews.
+OPENALEX_SCOPES = {
+    "title_abstract_keywords": ("search.title_abstract_keywords", "title, abstract and keywords"),
+    "fulltext": ("search", "title, abstract and full text"),
+}
+DEFAULT_OPENALEX_SCOPE = "title_abstract_keywords"
 
 _OPERATORS = ("AND", "OR", "NOT")
 _WILDCARD_RE = re.compile(r"\w[*?]")
@@ -250,17 +258,20 @@ def semantic_bulk_query(query: str) -> str:
 
 # --- OpenAlex -----------------------------------------------------------------
 
-def openalex_search_param(query: str) -> tuple[str, str]:
+def openalex_search_param(query: str, scope: str = DEFAULT_OPENALEX_SCOPE) -> tuple[str, str]:
     """The OpenAlex search parameter and value for ``query``.
 
-    Title, abstract and keywords (like Scopus TITLE-ABS-KEY), stemmed. A query
-    with wildcards uses the ``.exact`` form, because OpenAlex rejects wildcards
-    in the stemmed search with HTTP 400.
+    By default title, abstract and keywords (like Scopus TITLE-ABS-KEY),
+    stemmed; ``scope="fulltext"`` uses the plain ``search`` (see
+    ``OPENALEX_SCOPES``), and an unknown scope falls back to the default. A
+    query with wildcards uses the ``.exact`` form, because OpenAlex rejects
+    wildcards in the stemmed search with HTTP 400.
     """
+    param = OPENALEX_SCOPES.get(scope, OPENALEX_SCOPES[DEFAULT_OPENALEX_SCOPE])[0]
     value = " ".join(query.split())
     if _WILDCARD_RE.search(value):
-        return f"{_OPENALEX_SCOPE_PARAM}.exact", value
-    return _OPENALEX_SCOPE_PARAM, value
+        return f"{param}.exact", value
+    return param, value
 
 
 # --- arXiv --------------------------------------------------------------------
@@ -318,7 +329,8 @@ class QueryPlan:
 
 def plan_query(source: str, query_name: str, query: str, *,
                date_start: Optional[str] = None, date_end: Optional[str] = None,
-               filters: Optional[SearchFilters] = None) -> QueryPlan:
+               filters: Optional[SearchFilters] = None,
+               openalex_scope: str = DEFAULT_OPENALEX_SCOPE) -> QueryPlan:
     """Describe how ``source`` executes ``query`` and what it loses.
 
     Uses the same builders as the backends, so ``effective_query`` is the
@@ -364,7 +376,7 @@ def plan_query(source: str, query_name: str, query: str, *,
                          date_filter="publication date (publicationDateOrYear)")
 
     if source == "openalex":
-        param, value = openalex_search_param(query)
+        param, value = openalex_search_param(query, openalex_scope)
         if param.endswith(".exact"):
             warnings.append(
                 f"{label}: the query uses wildcards, which OpenAlex only accepts in its unstemmed "
@@ -389,7 +401,8 @@ def plan_query(source: str, query_name: str, query: str, *,
                 f"{label}: the query is {size} characters once URL-encoded; OpenAlex rejects request "
                 f"URLs over about {OPENALEX_URL_LIMIT} characters (HTTP 400). Split it into several queries."
             )
-        scope = "title, abstract and keywords" + (" (exact, unstemmed)" if param.endswith(".exact") else " (stemmed)")
+        fields = OPENALEX_SCOPES.get(openalex_scope, OPENALEX_SCOPES[DEFAULT_OPENALEX_SCOPE])[1]
+        scope = fields + (" (exact, unstemmed)" if param.endswith(".exact") else " (stemmed)")
         return QueryPlan(source, query_name, query, value, warnings, syntax="boolean",
                          field_scope=scope,
                          date_filter="publication date (from/to_publication_date)")
@@ -438,5 +451,7 @@ def query_warnings(config) -> list[str]:
             continue
         for source in getattr(config, "sources", []):
             out.extend(plan_query(source, name, terms, date_start=start, date_end=end,
-                                  filters=filters).warnings)
+                                  filters=filters,
+                                  openalex_scope=getattr(config, "openalex_scope",
+                                                         DEFAULT_OPENALEX_SCOPE)).warnings)
     return out

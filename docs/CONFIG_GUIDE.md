@@ -109,6 +109,13 @@ Each query and source runs on its own, and its outcome is reported: `ok`, `parti
 
 If a config has no `sources` key at all, the tool searches arXiv, OpenAlex and Semantic Scholar (the default since v1.0).
 
+**OpenAlex fields**: `search.openalex_scope` picks what OpenAlex searches. The default, `title_abstract_keywords`, is the row in the table above. `fulltext` sends the query as OpenAlex's plain `search` (`search.exact` with wildcards), which also reads the full text OpenAlex holds and finds several times more records. Versions before 1.6 searched that way, so set `openalex_scope: fulltext` to repeat the search of a review started with them. Any other value is a config problem that stops the search, and the search log records the fields each search used.
+
+```yaml
+search:
+  openalex_scope: fulltext   # or title_abstract_keywords (default)
+```
+
 ## API Keys
 
 ```yaml

@@ -18,7 +18,7 @@ from ..models import Paper
 from . import http
 from .filters import SearchFilters, build_openalex_filters, normalize_issn
 from .http import SearchCancelled, SearchRequestError, SearchStatus
-from .query_plan import openalex_search_param
+from .query_plan import DEFAULT_OPENALEX_SCOPE, openalex_search_param
 
 # Progress output must go to stderr: this module is imported by the stdio MCP
 # server, where stdout is the JSON-RPC channel and any stray byte corrupts it.
@@ -59,9 +59,10 @@ def _refusal_message(resp, where: str, have_key: bool, secrets: list[str]) -> st
 
 
 def build_params(query: str, date_start: str, date_end: str,
-                 filters: SearchFilters | None = None) -> dict:
+                 filters: SearchFilters | None = None,
+                 scope: str = DEFAULT_OPENALEX_SCOPE) -> dict:
     """Request parameters (without paging) for one query."""
-    param, value = openalex_search_param(query)
+    param, value = openalex_search_param(query, scope)
     facets = {"from_publication_date": date_start, "to_publication_date": date_end}
     if filters:
         facets.update(build_openalex_filters(filters))
@@ -135,8 +136,11 @@ def search_openalex(query: str, date_start: str, date_end: str,
                     filters: SearchFilters | None = None,
                     api_key: str = "", *,
                     status: SearchStatus | None = None,
-                    should_cancel: Callable[[], bool] | None = None) -> list[Paper]:
+                    should_cancel: Callable[[], bool] | None = None,
+                    scope: str = DEFAULT_OPENALEX_SCOPE) -> list[Paper]:
     """Search OpenAlex and return normalized Paper objects.
+
+    ``scope`` picks the searched fields (``query_plan.OPENALEX_SCOPES``).
 
     Fills ``status`` (see :class:`~prisma_review.search.http.SearchStatus`):
     a refused page, a rate limit that outlasts the retries or the 10,000
@@ -144,7 +148,7 @@ def search_openalex(query: str, date_start: str, date_end: str,
     ``failed`` if nothing came back) with a message saying why.
     """
     status = status if status is not None else SearchStatus("openalex")
-    params = build_params(query, date_start, date_end, filters)
+    params = build_params(query, date_start, date_end, filters, scope)
     per_page = max(1, min(PER_PAGE, max_results))
     use_cursor = bool(api_key)
     headers = {}

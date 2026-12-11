@@ -48,6 +48,12 @@ search:
     # - semantic_scholar  # Free, Boolean bulk search, but rate-limits heavily
     # - scopus            # Needs API key, best metadata quality
 
+  # Fields OpenAlex searches. title_abstract_keywords (default) works like
+  # Scopus TITLE-ABS-KEY. fulltext also reads the full text OpenAlex holds and
+  # finds many more records; versions before 1.6 searched that way, so use it
+  # to repeat the search of an older review.
+  # openalex_scope: title_abstract_keywords
+
   # --- Source-side filters (optional; all empty/false = no filtering) ---
   # Applied AT THE REQUEST when the source supports the facet natively
   # (server-side). When a source has no such facet, the filter is applied
